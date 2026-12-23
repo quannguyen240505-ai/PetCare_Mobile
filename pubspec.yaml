@@ -1,0 +1,36 @@
+name: petcare_mobile
+description: Ứng dụng PetCare cho Android và iOS.
+publish_to: none
+version: 1.0.0+1
+environment:
+  sdk: ^3.13.7
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  google_sign_in: ^7.2.0
+  http: ^1.7.0
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/
+    - assets/fonts/Nunito-OFL.txt
+    - assets/fonts/Inter-OFL.txt
+    - assets/fonts/GoogleSans-OFL.txt
+  fonts:
+    - family: Nunito
+      fonts:
+        - asset: assets/fonts/Nunito.ttf
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter.ttf
+    - family: GoogleSans
+      fonts:
+        - asset: assets/fonts/GoogleSans.ttf
+          weight: 500

@@ -30,6 +30,8 @@ class ApiClient {
     Map<String, String>? query,
     Duration? requestTimeout,
     http.MultipartFile? file,
+    Map<String, String>? formFields,
+    String? recordVersion,
   }) async {
     final uri = _baseUrl.replace(
       queryParameters: query,
@@ -40,13 +42,18 @@ class ApiClient {
     );
     final http.BaseRequest request = file == null
         ? http.Request(method, uri)
-        : (http.MultipartRequest(method, uri)..files.add(file));
+        : (http.MultipartRequest(method, uri)
+            ..files.add(file)
+            ..fields.addAll(formFields ?? const {}));
 
     request
       ..followRedirects = false
       ..headers['Accept'] = 'application/json';
     if (accessToken != null) {
       request.headers['Authorization'] = 'Bearer $accessToken';
+    }
+    if (recordVersion != null) {
+      request.headers['X-Record-Version'] = recordVersion;
     }
     if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
@@ -94,10 +101,26 @@ class ApiClient {
     return result;
   }
 
-  Future<Uint8List> downloadImage(
+  Future<Uint8List> downloadImage(String path, {required String accessToken}) =>
+      _download(path, accessToken, 'image/webp', false);
+
+  Future<Uint8List> downloadDocument(
     String path, {
     required String accessToken,
-  }) async {
+    required String contentType,
+  }) {
+    if (contentType != 'image/webp' && contentType != 'application/pdf') {
+      throw const AppFailure('INVALID_RESPONSE');
+    }
+    return _download(path, accessToken, contentType, true);
+  }
+
+  Future<Uint8List> _download(
+    String path,
+    String accessToken,
+    String contentType,
+    bool attachment,
+  ) async {
     final uri = _baseUrl.replace(
       pathSegments: [
         ..._baseUrl.pathSegments.where((s) => s.isNotEmpty),
@@ -108,16 +131,20 @@ class ApiClient {
     final request = http.Request('GET', uri)
       ..followRedirects = false
       ..headers['Authorization'] = 'Bearer $accessToken'
-      ..headers['Accept'] = 'image/webp';
+      ..headers['Accept'] = contentType;
 
     try {
       return await (() async {
         final response = await _client.send(request);
 
         if (response.statusCode != 200) {
-          await response.stream.drain<void>();
+          await response.stream.listen(null).cancel();
           throw AppFailure(
-            response.statusCode == 404 ? 'PET_PHOTO_NOT_FOUND' : 'HTTP_ERROR',
+            response.statusCode == 404
+                ? (attachment
+                      ? 'PET_DOCUMENT_NOT_FOUND'
+                      : 'PET_PHOTO_NOT_FOUND')
+                : 'HTTP_ERROR',
             status: response.statusCode,
           );
         }
@@ -128,8 +155,15 @@ class ApiClient {
             .trim()
             .toLowerCase();
 
-        if (type != 'image/webp') {
-          await response.stream.drain<void>();
+        if (type != contentType ||
+            (attachment &&
+                response.headers['content-disposition']
+                        ?.split(';')
+                        .first
+                        .trim()
+                        .toLowerCase() !=
+                    'attachment')) {
+          await response.stream.listen(null).cancel();
           throw const AppFailure('INVALID_RESPONSE');
         }
 

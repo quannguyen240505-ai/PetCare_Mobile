@@ -32,6 +32,21 @@ class AppFailure implements Exception {
     'PET_PHOTO_NOT_FOUND' => 'Không tìm thấy ảnh thú cưng.',
     'PET_PHOTO_PICK_FAILED' => 'Không thể mở camera hoặc thư viện ảnh. Vui lòng kiểm tra quyền truy cập.',
     'PET_NOT_FOUND' => 'Không tìm thấy hồ sơ thú cưng.',
+    'PET_DOCUMENT_NOT_FOUND' => 'Không tìm thấy tài liệu.',
+    'PET_VACCINATION_NOT_FOUND' => 'Không tìm thấy lần tiêm phòng.',
+    'PET_RECORD_CHANGED' =>
+      'Dữ liệu đã thay đổi. Hãy tải lại trước khi chỉnh sửa.',
+    'INVALID_PET_DOCUMENT_SIZE' => 'Tệp phải có dung lượng từ 1 byte đến 5 MB.',
+    'INVALID_PET_DOCUMENT_NAME' =>
+      'Tên tệp không hợp lệ. Hãy đổi tên rồi chọn lại.',
+    'INVALID_PET_DOCUMENT' =>
+      'Kiểm tra loại, nội dung tệp và thông tin giấy tờ.',
+    'INVALID_PET_VACCINATION' =>
+      'Kiểm tra tên vaccine, ngày tiêm và ngày nhắc lại.',
+    'PET_DOCUMENT_LIMIT' => 'Mỗi thú cưng có thể lưu tối đa 12 tài liệu.',
+    'PET_VACCINATION_LIMIT' => 'Mỗi thú cưng có thể lưu tối đa 100 lần tiêm.',
+    'PET_DOCUMENT_IO' => 'Không thể đọc hoặc lưu tệp trên thiết bị.',
+    'PET_DOCUMENT_SELECT_FILE' => 'Hãy chọn tệp cần tải lên.',
     'PET_CHANGED' =>
       'Hồ sơ thú cưng đã thay đổi. Hãy mở lại hồ sơ trước khi thử lại.',
     'INVALID_PET' => 'Thông tin thú cưng không hợp lệ. Vui lòng kiểm tra lại.',

@@ -9,6 +9,7 @@ import 'package:petcare_mobile/core/errors/app_failure.dart';
 import 'package:petcare_mobile/core/network/api_client.dart';
 import 'package:petcare_mobile/core/storage/session_store.dart';
 import 'package:petcare_mobile/features/auth/repositories/auth_repository.dart';
+import 'package:petcare_mobile/features/pets/repositories/pet_repository.dart';
 
 const testToken = 'fixture-token';
 final testNow = DateTime.utc(2026, 1, 1);
@@ -101,10 +102,12 @@ AppDependencies testDependencies(
   DateTime Function()? now,
   Future<String?> Function()? googleIdToken,
   AccountRepository? accountRepository,
+  PetRepository? petRepository,
 }) => AppDependencies(
   authRepository: ApiAuthRepository(api),
   profileRepository: ApiProfileRepository(api),
   accountRepository: accountRepository ?? ApiAccountRepository(api),
+  petRepository: petRepository,
   store: store,
   now: now,
   googleIdToken: googleIdToken,

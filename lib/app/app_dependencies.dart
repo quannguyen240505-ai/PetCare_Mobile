@@ -7,12 +7,15 @@ import 'package:petcare_mobile/features/auth/view_models/auth_view_model.dart';
 import 'package:petcare_mobile/features/auth/view_models/change_password_view_model.dart';
 import 'package:petcare_mobile/features/profile/repositories/profile_repository.dart';
 import 'package:petcare_mobile/features/profile/view_models/profile_view_model.dart';
+import 'package:petcare_mobile/features/pets/repositories/pet_repository.dart';
+import 'package:petcare_mobile/features/pets/services/pet_actions.dart';
 
 class AppDependencies {
   AppDependencies({
     required AuthRepository authRepository,
     required ProfileRepository profileRepository,
     required AccountRepository accountRepository,
+    PetRepository? petRepository,
     required SessionStore store,
     DateTime Function()? now,
     Future<String?> Function()? googleIdToken,
@@ -25,6 +28,7 @@ class AppDependencies {
        ) {
     auth = AuthViewModel(authRepository, session, googleIdToken);
     accounts = AccountActions(accountRepository, session);
+    pets = petRepository == null ? null : PetActions(petRepository, session);
   }
 
   final AuthRepository _authRepository;
@@ -32,6 +36,7 @@ class AppDependencies {
   final SessionManager session;
   late final AuthViewModel auth;
   late final AccountActions accounts;
+  late final PetActions? pets;
 
   ChangePasswordViewModel createPassword() =>
       ChangePasswordViewModel(_authRepository, session);

@@ -25,6 +25,10 @@ class AppFailure implements Exception {
       'Thông tin tài khoản đã thay đổi. Vui lòng thử lại.',
     'ACCOUNT_ALREADY_EXISTS' => 'Tên đăng nhập hoặc email đã được sử dụng.',
     'ACCOUNT_NOT_FOUND' => 'Không tìm thấy tài khoản.',
+    'PET_NOT_FOUND' => 'Không tìm thấy hồ sơ thú cưng.',
+    'PET_CHANGED' =>
+      'Hồ sơ thú cưng đã thay đổi. Hãy mở lại hồ sơ trước khi thử lại.',
+    'INVALID_PET' => 'Thông tin thú cưng không hợp lệ. Vui lòng kiểm tra lại.',
     'ACCOUNT_EMAIL_UNAVAILABLE' =>
       'Gửi mã qua email hiện chưa sẵn sàng. Vui lòng thử lại sau.',
     'ACCOUNT_EMAIL_DELIVERY_FAILED' =>

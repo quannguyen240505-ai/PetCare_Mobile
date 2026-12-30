@@ -5,12 +5,14 @@ import 'package:petcare_mobile/core/errors/app_failure.dart';
 import 'package:petcare_mobile/core/session/session_access.dart';
 import 'package:petcare_mobile/features/pets/models/pet_models.dart';
 import 'package:petcare_mobile/features/pets/repositories/pet_repository.dart';
+import 'package:petcare_mobile/features/pets/repositories/pet_record_repository.dart';
 import 'package:petcare_mobile/shared/models/current_user.dart';
 
 class PetActions {
-  const PetActions(this._repository, this._session);
+  const PetActions(this._repository, this._session, {this.records});
   final PetRepository _repository;
   final SessionAccess _session;
+  final PetRecordActions? records;
 
   bool get canManage => _session.role == UserRole.customer;
 

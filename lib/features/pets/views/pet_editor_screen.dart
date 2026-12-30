@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:petcare_mobile/core/errors/app_failure.dart';
 import 'package:petcare_mobile/features/pets/models/pet_models.dart';
 import 'package:petcare_mobile/features/pets/services/pet_actions.dart';
+import 'package:petcare_mobile/features/pets/views/pet_records_screen.dart';
 import 'package:petcare_mobile/features/pets/views/pet_presentation.dart';
 import 'package:petcare_mobile/features/pets/views/pet_species_picker.dart';
 import 'package:petcare_mobile/shared/theme/layout_tokens.dart';
@@ -479,6 +480,25 @@ class _PetEditorScreenState extends State<PetEditorScreen> {
     child: Scaffold(
       appBar: AppBar(
         title: Text(widget.id == null ? 'Thêm thú cưng' : 'Hồ sơ thú cưng'),
+        actions: [
+          if (_effectiveId != null &&
+              _pet != null &&
+              widget.actions.records != null)
+            IconButton(
+              tooltip: 'Giấy tờ và tiêm phòng',
+              onPressed: _saving || _pickingPhoto
+                  ? null
+                  : () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => PetRecordsScreen(
+                          petId: _effectiveId!,
+                          actions: widget.actions.records!,
+                        ),
+                      ),
+                    ),
+              icon: const Icon(Icons.folder_shared_outlined),
+            ),
+        ],
       ),
       body: ScreenBody(
         maxWidth: 600,
@@ -688,6 +708,25 @@ class _PetEditorScreenState extends State<PetEditorScreen> {
                       maxLength: 2000,
                       lines: 3,
                     ),
+                    if (_effectiveId != null &&
+                        widget.actions.records != null) ...[
+                      _section('Hồ sơ sức khỏe'),
+                      OutlinedButton.icon(
+                        onPressed: _saving || _pickingPhoto
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                MaterialPageRoute(
+                                  builder: (_) => PetRecordsScreen(
+                                    petId: _effectiveId!,
+                                    actions: widget.actions.records!,
+                                  ),
+                                ),
+                              ),
+                        icon: const Icon(Icons.folder_shared_outlined),
+                        label: const Text('Giấy tờ và tiêm phòng'),
+                      ),
+                      const SizedBox(height: AppSpacing.large),
+                    ],
                     _section('Liên kết ảnh và giấy tờ'),
                     _text(
                       'photoUrl',

@@ -25,6 +25,12 @@ class AppFailure implements Exception {
       'Thông tin tài khoản đã thay đổi. Vui lòng thử lại.',
     'ACCOUNT_ALREADY_EXISTS' => 'Tên đăng nhập hoặc email đã được sử dụng.',
     'ACCOUNT_NOT_FOUND' => 'Không tìm thấy tài khoản.',
+    'INVALID_PET_PHOTO_SIZE' =>
+      'Ảnh phải có dung lượng lớn hơn 0 và không vượt quá 5 MB.',
+    'INVALID_PET_PHOTO' =>
+      'Ảnh không hợp lệ. Hãy chọn ảnh JPG, PNG hoặc WebP khác.',
+    'PET_PHOTO_NOT_FOUND' => 'Không tìm thấy ảnh thú cưng.',
+    'PET_PHOTO_PICK_FAILED' => 'Không thể mở camera hoặc thư viện ảnh. Vui lòng kiểm tra quyền truy cập.',
     'PET_NOT_FOUND' => 'Không tìm thấy hồ sơ thú cưng.',
     'PET_CHANGED' =>
       'Hồ sơ thú cưng đã thay đổi. Hãy mở lại hồ sơ trước khi thử lại.',

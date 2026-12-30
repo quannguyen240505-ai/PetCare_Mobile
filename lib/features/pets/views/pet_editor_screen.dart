@@ -1,3 +1,5 @@
+import 'package:petcare_mobile/features/pets/views/pet_photo_avatar.dart';
+import 'package:petcare_mobile/features/pets/views/pet_photo_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:petcare_mobile/core/errors/app_failure.dart';
 import 'package:petcare_mobile/features/pets/models/pet_models.dart';
@@ -38,6 +40,13 @@ class _PetEditorScreenState extends State<PetEditorScreen> {
   bool _saving = false;
   AppFailure? _failure;
   Pet? _pet;
+  final _photoPicker = PetPhotoPicker();
+  SelectedPetPhoto? _selectedPhoto;
+  String? _createdPetId;
+  bool _removePhoto = false;
+  bool _pickingPhoto = false;
+
+  String? get _effectiveId => widget.id ?? _createdPetId;
 
   TextEditingController _controller(String key) =>
       _fields.putIfAbsent(key, TextEditingController.new);
@@ -147,8 +156,108 @@ class _PetEditorScreenState extends State<PetEditorScreen> {
     });
   }
 
+  Future<void> _pickPhoto() async {
+    if (_saving || _pickingPhoto) return;
+
+    FocusScope.of(context).unfocus();
+
+    setState(() {
+      _pickingPhoto = true;
+      _failure = null;
+    });
+
+    try {
+      final selected = await _photoPicker.pick(context);
+
+      if (!mounted || selected == null) return;
+
+      setState(() {
+        _selectedPhoto = selected;
+        _removePhoto = false;
+      });
+    } on AppFailure catch (failure) {
+      if (mounted) setState(() => _failure = failure);
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _failure = const AppFailure('PET_PHOTO_PICK_FAILED');
+        });
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _pickingPhoto = false);
+      }
+    }
+  }
+
+  Widget _photoSection() {
+    final hasPhoto = _pet?.hasUploadedPhoto == true || _pet?.photoUrl != null;
+
+    final busy = _saving || _pickingPhoto;
+
+    return Column(
+      children: [
+        PetPhotoAvatar(
+          pet: _removePhoto ? null : _pet,
+          actions: widget.actions,
+          size: 116,
+          preview: _selectedPhoto?.bytes,
+          fallback: ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerHighest,
+            child: Center(
+              child: Icon(_species?.icon ?? Icons.pets_outlined, size: 48),
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Text(
+          _selectedPhoto != null
+              ? 'Ảnh mới sẽ được lưu cùng hồ sơ'
+              : _removePhoto
+              ? 'Ảnh sẽ được xóa khi lưu'
+              : 'Ảnh đại diện thú cưng',
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: busy ? null : _pickPhoto,
+          icon: const Icon(Icons.add_a_photo_outlined),
+          label: Text(
+            hasPhoto || _selectedPhoto != null ? 'Đổi ảnh' : 'Thêm ảnh',
+          ),
+        ),
+        if (_selectedPhoto != null)
+          TextButton(
+            onPressed: busy
+                ? null
+                : () => setState(() => _selectedPhoto = null),
+            child: const Text('Hủy ảnh vừa chọn'),
+          ),
+        if (hasPhoto && !_removePhoto)
+          TextButton.icon(
+            onPressed: busy
+                ? null
+                : () => setState(() {
+                    _selectedPhoto = null;
+                    _removePhoto = true;
+                  }),
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Xóa ảnh hiện tại'),
+          ),
+        if (_removePhoto)
+          TextButton(
+            onPressed: busy ? null : () => setState(() => _removePhoto = false),
+            child: const Text('Hoàn tác xóa ảnh'),
+          ),
+        const Text('JPG, PNG, WebP - Tối đa 5 MB', textAlign: TextAlign.center),
+        if (_pickingPhoto) const LinearProgressIndicator(),
+        const SizedBox(height: AppSpacing.large),
+      ],
+    );
+  }
+
   Future<void> _save() async {
-    if (_saving) return;
+    if (_saving || _pickingPhoto) return;
     FocusScope.of(context).unfocus();
     final invalidFields = _form.currentState!.validateGranularly();
     if (invalidFields.isNotEmpty) {
@@ -193,22 +302,72 @@ class _PetEditorScreenState extends State<PetEditorScreen> {
       veterinaryContact: _value('veterinaryContact'),
       careInstructions: _value('careInstructions'),
     );
-    final result = widget.id == null
+    final id = _effectiveId;
+
+    final result = id == null
         ? await widget.actions.create(input)
-        : await widget.actions.update(widget.id!, input);
+        : await widget.actions.update(id, input);
+
     if (!mounted) return;
-    if (result.data != null) {
-      Navigator.of(context).pop(true);
-    } else {
+
+    final saved = result.data;
+
+    if (saved == null) {
       setState(() {
         _saving = false;
         _failure = result.failure;
       });
+      return;
     }
+
+    setState(() {
+      _pet = saved;
+      if (widget.id == null) {
+        _createdPetId = saved.id;
+      }
+    });
+
+    final selected = _selectedPhoto;
+
+    if (selected != null || _removePhoto) {
+      final photoResult = selected != null
+          ? await widget.actions.uploadPhoto(
+              saved.id,
+              selected.bytes,
+              selected.filename,
+            )
+          : await widget.actions.deletePhoto(saved.id);
+
+      if (!mounted) return;
+
+      if (photoResult.data == null) {
+        setState(() {
+          _saving = false;
+          _failure =
+              photoResult.failure ?? const AppFailure('INVALID_RESPONSE');
+        });
+
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Đã lưu hồ sơ nhưng chưa cập nhật ảnh. '
+              'Bạn có thể bấm lưu để thử lại.',
+            ),
+          ),
+        );
+        return;
+      }
+
+      _pet = photoResult.data;
+      _selectedPhoto = null;
+      _removePhoto = false;
+    }
+
+    Navigator.of(context).pop(true);
   }
 
   Future<void> _delete() async {
-    if (_saving || widget.id == null) return;
+    if (_saving || _pickingPhoto || _effectiveId == null) return;
     final approved = await showDialog<bool>(
       context: context,
       builder: (_) => ConfirmationDialog(
@@ -224,7 +383,7 @@ class _PetEditorScreenState extends State<PetEditorScreen> {
       _saving = true;
       _failure = null;
     });
-    final result = await widget.actions.delete(widget.id!);
+    final result = await widget.actions.delete(_effectiveId!);
     if (!mounted) return;
     if (result.data == true) {
       Navigator.of(context).pop(true);
@@ -315,237 +474,253 @@ class _PetEditorScreenState extends State<PetEditorScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: Text(widget.id == null ? 'Thêm thú cưng' : 'Hồ sơ thú cưng'),
-    ),
-    body: ScreenBody(
-      maxWidth: 600,
-      child: _loading
-          ? const LinearProgressIndicator(semanticsLabel: 'Đang tải hồ sơ')
-          : widget.id != null && _pet == null
-          ? Column(
-              children: [
-                if (_failure case final failure?) FailureNotice(failure),
-                OutlinedButton(onPressed: _load, child: const Text('Thử lại')),
-              ],
-            )
-          : Form(
-              key: _form,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget build(BuildContext context) => PopScope<bool>(
+    canPop: !_saving && !_pickingPhoto,
+    child: Scaffold(
+      appBar: AppBar(
+        title: Text(widget.id == null ? 'Thêm thú cưng' : 'Hồ sơ thú cưng'),
+      ),
+      body: ScreenBody(
+        maxWidth: 600,
+        child: _loading
+            ? const LinearProgressIndicator(semanticsLabel: 'Đang tải hồ sơ')
+            : widget.id != null && _pet == null
+            ? Column(
                 children: [
-                  _text(
-                    'name',
-                    'Tên thú cưng *',
-                    validator: (value) => value == null || value.trim().isEmpty
-                        ? 'Nhập tên thú cưng'
-                        : null,
+                  if (_failure case final failure?) FailureNotice(failure),
+                  OutlinedButton(
+                    onPressed: _load,
+                    child: const Text('Thử lại'),
                   ),
-                  FormField<PetSpecies>(
-                    initialValue: _species,
-                    validator: (value) =>
-                        value == null ? 'Chọn loài thú cưng' : null,
-                    builder: (field) => _pickerButton(
-                      label: 'Loài thú cưng *',
-                      value: field.value?.label ?? 'Chọn loài',
-                      icon: field.value?.icon ?? Icons.pets_outlined,
-                      error: field.errorText,
-                      onPressed: () => _pickSpecies(field),
-                    ),
-                  ),
-                  const SizedBox(height: AppSpacing.medium),
-                  if (_species == PetSpecies.other)
+                ],
+              )
+            : Form(
+                key: _form,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.actions.supportsPhotos) _photoSection(),
                     _text(
-                      'customSpecies',
-                      'Tên loài khác *',
-                      maxLength: 80,
+                      'name',
+                      'Tên thú cưng *',
                       validator: (value) =>
                           value == null || value.trim().isEmpty
-                          ? 'Nhập tên loài'
+                          ? 'Nhập tên thú cưng'
                           : null,
                     ),
-                  _text('breed', 'Giống'),
-                  DropdownButtonFormField<String?>(
-                    initialValue: _sex,
-                    isExpanded: true,
-                    decoration: const InputDecoration(labelText: 'Giới tính'),
-                    items: const [
-                      DropdownMenuItem(value: null, child: Text('Chưa rõ')),
-                      DropdownMenuItem(value: 'Male', child: Text('Đực')),
-                      DropdownMenuItem(value: 'Female', child: Text('Cái')),
-                      DropdownMenuItem(
-                        value: 'Unknown',
-                        child: Text('Không xác định'),
-                      ),
-                    ],
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(() => _sex = value),
-                  ),
-                  const SizedBox(height: AppSpacing.large),
-                  _section('Độ tuổi và cân nặng'),
-                  DropdownButtonFormField<_AgeMode>(
-                    key: const ValueKey('pet-age-mode'),
-                    initialValue: _ageMode,
-                    isExpanded: true,
-                    itemHeight: null,
-                    decoration: const InputDecoration(
-                      labelText: 'Thông tin độ tuổi',
-                    ),
-                    items: [
-                      for (final mode in _AgeMode.values)
-                        DropdownMenuItem(value: mode, child: Text(mode.label)),
-                    ],
-                    onChanged: _saving ? null : _chooseAgeMode,
-                  ),
-                  const SizedBox(height: AppSpacing.medium),
-                  if (_ageMode == _AgeMode.birthDate) ...[
-                    FormField<String>(
-                      initialValue: _birthDate,
+                    FormField<PetSpecies>(
+                      initialValue: _species,
                       validator: (value) =>
-                          value == null ? 'Chọn ngày sinh' : null,
+                          value == null ? 'Chọn loài thú cưng' : null,
                       builder: (field) => _pickerButton(
-                        label: 'Ngày sinh *',
-                        value: field.value == null
-                            ? 'Chọn ngày sinh'
-                            : vietnamesePetDate(field.value!),
-                        icon: Icons.calendar_month_outlined,
+                        label: 'Loài thú cưng *',
+                        value: field.value?.label ?? 'Chọn loài',
+                        icon: field.value?.icon ?? Icons.pets_outlined,
                         error: field.errorText,
-                        onPressed: () => _pickBirthDate(field),
+                        onPressed: () => _pickSpecies(field),
                       ),
                     ),
                     const SizedBox(height: AppSpacing.medium),
-                  ],
-                  if (_ageMode == _AgeMode.estimated)
+                    if (_species == PetSpecies.other)
+                      _text(
+                        'customSpecies',
+                        'Tên loài khác *',
+                        maxLength: 80,
+                        validator: (value) =>
+                            value == null || value.trim().isEmpty
+                            ? 'Nhập tên loài'
+                            : null,
+                      ),
+                    _text('breed', 'Giống'),
+                    DropdownButtonFormField<String?>(
+                      initialValue: _sex,
+                      isExpanded: true,
+                      decoration: const InputDecoration(labelText: 'Giới tính'),
+                      items: const [
+                        DropdownMenuItem(value: null, child: Text('Chưa rõ')),
+                        DropdownMenuItem(value: 'Male', child: Text('Đực')),
+                        DropdownMenuItem(value: 'Female', child: Text('Cái')),
+                        DropdownMenuItem(
+                          value: 'Unknown',
+                          child: Text('Không xác định'),
+                        ),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _sex = value),
+                    ),
+                    const SizedBox(height: AppSpacing.large),
+                    _section('Độ tuổi và cân nặng'),
+                    DropdownButtonFormField<_AgeMode>(
+                      key: const ValueKey('pet-age-mode'),
+                      initialValue: _ageMode,
+                      isExpanded: true,
+                      itemHeight: null,
+                      decoration: const InputDecoration(
+                        labelText: 'Thông tin độ tuổi',
+                      ),
+                      items: [
+                        for (final mode in _AgeMode.values)
+                          DropdownMenuItem(
+                            value: mode,
+                            child: Text(mode.label),
+                          ),
+                      ],
+                      onChanged: _saving ? null : _chooseAgeMode,
+                    ),
+                    const SizedBox(height: AppSpacing.medium),
+                    if (_ageMode == _AgeMode.birthDate) ...[
+                      FormField<String>(
+                        initialValue: _birthDate,
+                        validator: (value) =>
+                            value == null ? 'Chọn ngày sinh' : null,
+                        builder: (field) => _pickerButton(
+                          label: 'Ngày sinh *',
+                          value: field.value == null
+                              ? 'Chọn ngày sinh'
+                              : vietnamesePetDate(field.value!),
+                          icon: Icons.calendar_month_outlined,
+                          error: field.errorText,
+                          onPressed: () => _pickBirthDate(field),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.medium),
+                    ],
+                    if (_ageMode == _AgeMode.estimated)
+                      _text(
+                        'age',
+                        'Tuổi ước lượng (tháng) *',
+                        maxLength: 3,
+                        keyboardType: TextInputType.number,
+                        validator: (value) {
+                          final age = int.tryParse(value?.trim() ?? '');
+                          return age == null || age < 0 || age > 360
+                              ? 'Nhập từ 0 đến 360 tháng'
+                              : null;
+                        },
+                      ),
                     _text(
-                      'age',
-                      'Tuổi ước lượng (tháng) *',
-                      maxLength: 3,
-                      keyboardType: TextInputType.number,
+                      'weight',
+                      'Cân nặng (kg)',
+                      maxLength: 7,
+                      helperText: 'Tối đa 3 số lẻ. Ví dụ 0,025 kg.',
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
                       validator: (value) {
-                        final age = int.tryParse(value?.trim() ?? '');
-                        return age == null || age < 0 || age > 360
-                            ? 'Nhập từ 0 đến 360 tháng'
+                        if (value == null || value.trim().isEmpty) return null;
+                        return parsePetWeight(value) == null
+                            ? 'Nhập từ 0,001 đến 250 kg với tối đa 3 số lẻ'
                             : null;
                       },
                     ),
-                  _text(
-                    'weight',
-                    'Cân nặng (kg)',
-                    maxLength: 7,
-                    helperText: 'Tối đa 3 số lẻ. Ví dụ 0,025 kg.',
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+                    _section('Đặc điểm nhận dạng'),
+                    _text('color', 'Màu sắc'),
+                    _text(
+                      'identifyingMarks',
+                      'Dấu hiệu nhận dạng',
+                      maxLength: 500,
+                      lines: 2,
                     ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) return null;
-                      return parsePetWeight(value) == null
-                          ? 'Nhập từ 0,001 đến 250 kg với tối đa 3 số lẻ'
-                          : null;
-                    },
-                  ),
-                  _section('Đặc điểm nhận dạng'),
-                  _text('color', 'Màu sắc'),
-                  _text(
-                    'identifyingMarks',
-                    'Dấu hiệu nhận dạng',
-                    maxLength: 500,
-                    lines: 2,
-                  ),
-                  _text('microchipNumber', 'Mã microchip'),
-                  DropdownButtonFormField<bool?>(
-                    initialValue: _neutered,
-                    isExpanded: true,
-                    decoration: const InputDecoration(
-                      labelText: 'Đã triệt sản',
+                    _text('microchipNumber', 'Mã microchip'),
+                    DropdownButtonFormField<bool?>(
+                      initialValue: _neutered,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Đã triệt sản',
+                      ),
+                      items: const [
+                        DropdownMenuItem(value: null, child: Text('Chưa rõ')),
+                        DropdownMenuItem(value: true, child: Text('Có')),
+                        DropdownMenuItem(value: false, child: Text('Không')),
+                      ],
+                      onChanged: _saving
+                          ? null
+                          : (value) => setState(() => _neutered = value),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: null, child: Text('Chưa rõ')),
-                      DropdownMenuItem(value: true, child: Text('Có')),
-                      DropdownMenuItem(value: false, child: Text('Không')),
+                    const SizedBox(height: AppSpacing.large),
+                    _section('Chăm sóc và sức khỏe'),
+                    _text(
+                      'dietaryRequirements',
+                      'Chế độ ăn',
+                      maxLength: 1000,
+                      lines: 2,
+                    ),
+                    _text('allergies', 'Dị ứng', maxLength: 1000, lines: 2),
+                    _text(
+                      'vaccinationNotes',
+                      'Thông tin tiêm phòng',
+                      maxLength: 2000,
+                      lines: 3,
+                    ),
+                    _text(
+                      'healthNotes',
+                      'Lưu ý sức khỏe',
+                      maxLength: 2000,
+                      lines: 3,
+                    ),
+                    _text(
+                      'behaviorNotes',
+                      'Hành vi',
+                      maxLength: 1000,
+                      lines: 2,
+                    ),
+                    _text(
+                      'medications',
+                      'Thuốc đang dùng',
+                      maxLength: 1000,
+                      lines: 2,
+                    ),
+                    _text(
+                      'parasitePrevention',
+                      'Tẩy giun / phòng ký sinh',
+                      maxLength: 1000,
+                      lines: 2,
+                    ),
+                    _text(
+                      'veterinaryContact',
+                      'Phòng khám liên hệ',
+                      maxLength: 500,
+                    ),
+                    _text(
+                      'careInstructions',
+                      'Hướng dẫn chăm sóc',
+                      maxLength: 2000,
+                      lines: 3,
+                    ),
+                    _section('Liên kết ảnh và giấy tờ'),
+                    _text(
+                      'photoUrl',
+                      'Đường dẫn ảnh HTTPS',
+                      maxLength: 500,
+                      validator: _https,
+                    ),
+                    _text(
+                      'documentUrl',
+                      'Đường dẫn giấy tờ HTTPS',
+                      maxLength: 500,
+                      validator: _https,
+                    ),
+                    if (_failure case final failure?) ...[
+                      FailureNotice(failure),
+                      const SizedBox(height: AppSpacing.medium),
                     ],
-                    onChanged: _saving
-                        ? null
-                        : (value) => setState(() => _neutered = value),
-                  ),
-                  const SizedBox(height: AppSpacing.large),
-                  _section('Chăm sóc và sức khỏe'),
-                  _text(
-                    'dietaryRequirements',
-                    'Chế độ ăn',
-                    maxLength: 1000,
-                    lines: 2,
-                  ),
-                  _text('allergies', 'Dị ứng', maxLength: 1000, lines: 2),
-                  _text(
-                    'vaccinationNotes',
-                    'Thông tin tiêm phòng',
-                    maxLength: 2000,
-                    lines: 3,
-                  ),
-                  _text(
-                    'healthNotes',
-                    'Lưu ý sức khỏe',
-                    maxLength: 2000,
-                    lines: 3,
-                  ),
-                  _text('behaviorNotes', 'Hành vi', maxLength: 1000, lines: 2),
-                  _text(
-                    'medications',
-                    'Thuốc đang dùng',
-                    maxLength: 1000,
-                    lines: 2,
-                  ),
-                  _text(
-                    'parasitePrevention',
-                    'Tẩy giun / phòng ký sinh',
-                    maxLength: 1000,
-                    lines: 2,
-                  ),
-                  _text(
-                    'veterinaryContact',
-                    'Phòng khám liên hệ',
-                    maxLength: 500,
-                  ),
-                  _text(
-                    'careInstructions',
-                    'Hướng dẫn chăm sóc',
-                    maxLength: 2000,
-                    lines: 3,
-                  ),
-                  _section('Liên kết ảnh và giấy tờ'),
-                  _text(
-                    'photoUrl',
-                    'Đường dẫn ảnh HTTPS',
-                    maxLength: 500,
-                    validator: _https,
-                  ),
-                  _text(
-                    'documentUrl',
-                    'Đường dẫn giấy tờ HTTPS',
-                    maxLength: 500,
-                    validator: _https,
-                  ),
-                  if (_failure case final failure?) ...[
-                    FailureNotice(failure),
-                    const SizedBox(height: AppSpacing.medium),
-                  ],
-                  FilledButton(
-                    onPressed: _saving ? null : _save,
-                    child: Text(_saving ? 'Đang lưu...' : 'Lưu hồ sơ'),
-                  ),
-                  if (widget.id != null) ...[
-                    const SizedBox(height: AppSpacing.small),
-                    OutlinedButton.icon(
-                      onPressed: _saving ? null : _delete,
-                      icon: const Icon(Icons.delete_outline),
-                      label: const Text('Xóa hồ sơ'),
+                    FilledButton(
+                      onPressed: _saving || _pickingPhoto ? null : _save,
+                      child: Text(_saving ? 'Đang lưu...' : 'Lưu hồ sơ'),
                     ),
+                    if (_effectiveId != null) ...[
+                      const SizedBox(height: AppSpacing.small),
+                      OutlinedButton.icon(
+                        onPressed: _saving || _pickingPhoto ? null : _delete,
+                        icon: const Icon(Icons.delete_outline),
+                        label: const Text('Xóa hồ sơ'),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
+      ),
     ),
   );
 }

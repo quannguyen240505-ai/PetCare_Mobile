@@ -1,3 +1,4 @@
+import 'package:petcare_mobile/features/pets/views/pet_photo_avatar.dart';
 import 'package:flutter/material.dart';
 import 'package:petcare_mobile/features/pets/models/pet_models.dart';
 import 'package:petcare_mobile/features/pets/services/pet_actions.dart';
@@ -39,7 +40,9 @@ class _PetListScreenState extends State<PetListScreen> {
         builder: (_) => PetEditorScreen(actions: widget.actions, id: pet?.id),
       ),
     );
-    if (mounted && changed == true) await _model.load();
+    if (mounted && (changed == true || widget.actions.supportsPhotos)) {
+      await _model.load();
+    }
   }
 
   @override
@@ -89,7 +92,12 @@ class _PetListScreenState extends State<PetListScreen> {
                 )
               else
                 for (final pet in pets) ...[
-                  _PetCard(pet: pet, onTap: () => _open(pet)),
+                  _PetCard(
+                    key: ValueKey(pet.id),
+                    pet: pet,
+                    actions: widget.actions,
+                    onTap: () => _open(pet),
+                  ),
                   const SizedBox(height: AppSpacing.small),
                 ],
           ],
@@ -100,8 +108,14 @@ class _PetListScreenState extends State<PetListScreen> {
 }
 
 class _PetCard extends StatelessWidget {
-  const _PetCard({required this.pet, required this.onTap});
+  const _PetCard({
+    super.key,
+    required this.pet,
+    required this.actions,
+    required this.onTap,
+  });
   final Pet pet;
+  final PetActions actions;
   final VoidCallback onTap;
 
   @override
@@ -126,7 +140,11 @@ class _PetCard extends StatelessWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              PetSpeciesAvatar(PetSpecies.fromCode(pet.species)),
+              PetPhotoAvatar(
+                pet: pet,
+                actions: actions,
+                fallback: PetSpeciesAvatar(PetSpecies.fromCode(pet.species)),
+              ),
               const SizedBox(width: AppSpacing.medium),
               Expanded(
                 child: Column(

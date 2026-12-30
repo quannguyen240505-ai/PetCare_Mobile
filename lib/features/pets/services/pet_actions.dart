@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:petcare_mobile/core/errors/app_failure.dart';
+
 import 'package:petcare_mobile/core/session/session_access.dart';
 import 'package:petcare_mobile/features/pets/models/pet_models.dart';
 import 'package:petcare_mobile/features/pets/repositories/pet_repository.dart';
@@ -23,4 +27,28 @@ class PetActions {
         await _repository.delete(token, id);
         return true;
       });
+
+  bool get supportsPhotos => _repository is PetPhotoRepository;
+
+  PetPhotoRepository get _photos {
+    final repository = _repository;
+    if (repository is PetPhotoRepository) {
+      return repository as PetPhotoRepository;
+    }
+    throw const AppFailure('INVALID_RESPONSE');
+  }
+
+  Future<AuthenticatedResult<Pet>> uploadPhoto(
+    String id,
+    Uint8List bytes,
+    String filename,
+  ) => _session.runAuthenticated(
+    (token) => _photos.uploadPhoto(token, id, bytes, filename),
+  );
+
+  Future<AuthenticatedResult<Uint8List>> readPhoto(String id) =>
+      _session.runAuthenticated((token) => _photos.readPhoto(token, id));
+
+  Future<AuthenticatedResult<Pet>> deletePhoto(String id) =>
+      _session.runAuthenticated((token) => _photos.deletePhoto(token, id));
 }

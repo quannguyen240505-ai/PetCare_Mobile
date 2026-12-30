@@ -1,5 +1,7 @@
 class Pet {
+  final bool hasUploadedPhoto;
   const Pet({
+    this.hasUploadedPhoto = false,
     required this.id,
     required this.ownerUserId,
     required this.name,
@@ -70,6 +72,7 @@ class Pet {
       dateOfBirth: json['dateOfBirth'] as String?,
       estimatedAgeMonths: json['estimatedAgeMonths'] as int?,
       weightKg: json['weightKg'] as num?,
+      hasUploadedPhoto: json['hasUploadedPhoto'] == true,
       photoUrl: json['photoUrl'] as String?,
       color: json['color'] as String?,
       identifyingMarks: json['identifyingMarks'] as String?,

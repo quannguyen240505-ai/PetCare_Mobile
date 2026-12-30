@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
 
@@ -28,6 +29,7 @@ class ApiClient {
     Map<String, Object?>? body,
     Map<String, String>? query,
     Duration? requestTimeout,
+    http.MultipartFile? file,
   }) async {
     final uri = _baseUrl.replace(
       queryParameters: query,
@@ -36,7 +38,11 @@ class ApiClient {
         ...path.split('/').where((segment) => segment.isNotEmpty),
       ],
     );
-    final request = http.Request(method, uri)
+    final http.BaseRequest request = file == null
+        ? http.Request(method, uri)
+        : (http.MultipartRequest(method, uri)..files.add(file));
+
+    request
       ..followRedirects = false
       ..headers['Accept'] = 'application/json';
     if (accessToken != null) {
@@ -44,7 +50,7 @@ class ApiClient {
     }
     if (body != null) {
       request.headers['Content-Type'] = 'application/json; charset=utf-8';
-      request.body = jsonEncode(body);
+      (request as http.Request).body = jsonEncode(body);
     }
 
     final http.Response response;
@@ -86,5 +92,69 @@ class ApiClient {
       );
     }
     return result;
+  }
+
+  Future<Uint8List> downloadImage(
+    String path, {
+    required String accessToken,
+  }) async {
+    final uri = _baseUrl.replace(
+      pathSegments: [
+        ..._baseUrl.pathSegments.where((s) => s.isNotEmpty),
+        ...path.split('/').where((s) => s.isNotEmpty),
+      ],
+    );
+
+    final request = http.Request('GET', uri)
+      ..followRedirects = false
+      ..headers['Authorization'] = 'Bearer $accessToken'
+      ..headers['Accept'] = 'image/webp';
+
+    try {
+      return await (() async {
+        final response = await _client.send(request);
+
+        if (response.statusCode != 200) {
+          await response.stream.drain<void>();
+          throw AppFailure(
+            response.statusCode == 404 ? 'PET_PHOTO_NOT_FOUND' : 'HTTP_ERROR',
+            status: response.statusCode,
+          );
+        }
+
+        final type = response.headers['content-type']
+            ?.split(';')
+            .first
+            .trim()
+            .toLowerCase();
+
+        if (type != 'image/webp') {
+          await response.stream.drain<void>();
+          throw const AppFailure('INVALID_RESPONSE');
+        }
+
+        const maxBytes = 5 * 1024 * 1024;
+        final bytes = BytesBuilder(copy: false);
+
+        await for (final chunk in response.stream) {
+          if (bytes.length + chunk.length > maxBytes) {
+            throw const AppFailure('INVALID_RESPONSE');
+          }
+          bytes.add(chunk);
+        }
+
+        if (bytes.length == 0) {
+          throw const AppFailure('INVALID_RESPONSE');
+        }
+
+        return bytes.takeBytes();
+      })().timeout(timeout);
+    } on TimeoutException {
+      throw const AppFailure('TIMEOUT');
+    } on http.ClientException {
+      throw const AppFailure('OFFLINE');
+    } on IOException {
+      throw const AppFailure('OFFLINE');
+    }
   }
 }

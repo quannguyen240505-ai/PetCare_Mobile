@@ -12,6 +12,7 @@ import 'package:petcare_mobile/features/accounts/repositories/account_repository
 import 'package:petcare_mobile/features/auth/repositories/auth_repository.dart';
 import 'package:petcare_mobile/features/auth/services/google_sign_in_provider.dart';
 import 'package:petcare_mobile/features/profile/repositories/profile_repository.dart';
+import 'package:petcare_mobile/features/pets/repositories/pet_repository.dart';
 
 void bootstrap() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -42,6 +43,7 @@ class _AppRootState extends State<_AppRoot> {
       authRepository: ApiAuthRepository(api),
       profileRepository: ApiProfileRepository(api),
       accountRepository: ApiAccountRepository(api),
+      petRepository: ApiPetRepository(api),
       store: SecureSessionStore(const FlutterSecureStorage(), widget.baseUrl),
       googleIdToken: googleSignInFor(widget.baseUrl),
     );

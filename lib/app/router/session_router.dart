@@ -8,6 +8,7 @@ import 'package:petcare_mobile/features/auth/views/change_password_screen.dart';
 import 'package:petcare_mobile/features/auth/views/login_screen.dart';
 import 'package:petcare_mobile/features/profile/views/profile_screen.dart';
 import 'package:petcare_mobile/features/home/home_screen.dart';
+import 'package:petcare_mobile/features/pets/views/pet_list_screen.dart';
 import 'package:petcare_mobile/shared/widgets/screen_body.dart';
 
 class SessionRouter extends StatelessWidget {
@@ -60,7 +61,7 @@ class SessionRouter extends StatelessWidget {
   }
 }
 
-enum _AccountPage { settings, profile, password, management, provision }
+enum _AccountPage { settings, profile, password, management, provision, pets }
 
 class _AccountNavigator extends StatefulWidget {
   const _AccountNavigator({
@@ -102,6 +103,10 @@ class _AccountNavigatorState extends State<_AccountNavigator> {
               user: user,
               onSettings: () => _open(_AccountPage.settings),
               onProfile: () => _open(_AccountPage.profile),
+              onPets:
+                  user.role == UserRole.customer && dependencies.pets != null
+                  ? () => _open(_AccountPage.pets)
+                  : null,
               onManageAccounts: admin
                   ? () => _open(_AccountPage.management)
                   : manager
@@ -111,7 +116,8 @@ class _AccountNavigatorState extends State<_AccountNavigator> {
           ),
           for (final page in _stack)
             if ((page != _AccountPage.management || admin) &&
-                (page != _AccountPage.provision || manager))
+                (page != _AccountPage.provision || manager) &&
+                (page != _AccountPage.pets || user.role == UserRole.customer))
               MaterialPage<Object?>(
                 key: ValueKey(page),
                 name: '/${page.name}',
@@ -134,6 +140,9 @@ class _AccountNavigatorState extends State<_AccountNavigator> {
                   ),
                   _AccountPage.provision => CreateInternalAccountScreen(
                     accounts: accounts,
+                  ),
+                  _AccountPage.pets => PetListScreen(
+                    actions: dependencies.pets!,
                   ),
                 },
               ),

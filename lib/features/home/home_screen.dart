@@ -13,12 +13,14 @@ class HomeScreen extends StatelessWidget {
     required this.user,
     required this.onSettings,
     required this.onProfile,
+    this.onPets,
     this.onManageAccounts,
   });
 
   final LoginUser user;
   final VoidCallback onSettings;
   final VoidCallback onProfile;
+  final VoidCallback? onPets;
   final VoidCallback? onManageAccounts;
 
   @override
@@ -114,6 +116,15 @@ class HomeScreen extends StatelessWidget {
                 title: accountAction,
                 subtitle: actionDescription,
                 onTap: onManageAccounts,
+              ),
+              const SizedBox(height: AppSpacing.small),
+            ],
+            if (customer && onPets != null) ...[
+              SettingsMenuItem(
+                icon: Icons.pets_outlined,
+                title: 'Thú cưng của tôi',
+                subtitle: 'Xem và cập nhật hồ sơ thú cưng',
+                onTap: onPets,
               ),
               const SizedBox(height: AppSpacing.small),
             ],
